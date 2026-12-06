@@ -1,53 +1,55 @@
-## Capstone Assignment
+## Capstone project
 
-## Summary
+### **Mobile-Money Fraud Detection**
 
-This project builds a supervised binary-classification model that predicts whether a digital payment (mobile-money) transaction is legitimate or fraudulent. It uses step, type, amount, and engineered behavioral features. The model outputs a fraud label (0 or 1) and a fraud probability.
+#### **1. Overview of the Question**
 
-The work covers data acquisition, cleaning, EDA, feature engineering, class-imbalance handling, and a comparison of Logistic Regression, Random Forest, and XGBoost. Models are evaluated with precision, recall, F1-score, PR-AUC, ROC-AUC, and confusion matrices. This is a public-data capstone that demonstrates foundational payment-fraud modeling.
+**Can machine-learning models detect more fraudulent mobile-money transactions than PaySim's `isFlaggedFraud` rule at the same false-positive rate, using transaction amount, type, timing, and transaction history while excluding data that could reveal the fraud outcome?**
 
-## Detecting Fraud in Mobile-Money Transactions
+A payment-operations manager could use this analysis to decide whether machine-learning models should prioritize transactions for human review. The decision is whether a model detects more fraud than the existing rule at a comparable false-positive rate.
 
-## Business decision
+PaySim is synthetic, so the results can support a decision to run a real-data pilot, but they cannot establish production performance. The analysis will not recommend automatically declining transactions.
 
-A payment-operations manager could use this analysis to decide whether a model should help prioritize transactions for human review, and whether it detects more fraud than the current rule without creating more false alerts. Because PaySim is synthetic, the results can inform whether a real-data pilot is worthwhile, but they cannot establish production performance; that requires validation on real transactions.
-
-## Research question
-
-Can machine-learning models detect more fraudulent mobile-money transactions than PaySim's rule-based flag at the same false-positive rate, using transaction amount, type, timing, and past transaction behavior?
-
-## Expected data source and structure
+#### **2. Type of Data to Be Used**
 
 I plan to use the [PaySim dataset on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1).
 
-- **Rows:** Each row represents one mobile-money transaction. The target label is `isFraud`.
-- **Model inputs:** Transaction type, amount, time step, and recipient-history features such as transaction frequency, calculated from past transactions. I will use account identifiers only to construct history features, then remove the raw identifiers. Balance fields will be excluded to avoid using information that could reveal the simulated outcome.
-- **Rule comparison and limitations:** `isFlaggedFraud` will be excluded from model inputs but used separately as the rule-based baseline. PaySim is synthetic and does not include real-world signals such as device, location, or merchant information.
+- **Rows and target:** Each row represents one mobile-money transaction. `isFraud` is the target, and `isFlaggedFraud` is reserved as a rule-based baseline rather than a model input.
+- **Model inputs:** Transaction amount, transaction type, time step, and sender- or recipient-history features constructed from strictly earlier transactions.
+- **Excluded fields:** Raw account identifiers, balance fields, and any fields that would give the model direct or indirect access to the target or rule outcome.
+- **Limitations:** PaySim is synthetic and does not contain real-world signals such as device, location, network, or merchant information.
 
-## Techniques
+#### **3. Techniques**
 
-1. **Prepare the data:** Check data quality, use a chronological training/validation/test split, and account for rare fraud cases with class weights. Any resampling will be applied to training data only.
-2. **Construct historical features:** Sort transactions by time and calculate recipient history using only transactions from strictly earlier time steps. I will not use transactions from the same or a later step to construct a feature.
-3. **Compare models:** Train Logistic Regression, Random Forest, and XGBoost using the selected transaction and historical features.
-4. **Evaluate on later transactions:** Select the model threshold using validation data to match the rule's false-positive rate where feasible, then evaluate on a later, held-out time period. The primary measure will be fraud recall at that matched false-positive rate; I will also report precision, PR-AUC, and alert counts.
+**Exploratory Data Analysis and Visualization:** Descriptive statistics and charts will examine fraud prevalence, transaction amounts, types, and timing. Comparing fraudulent and legitimate transactions may reveal patterns worth investigating and expose data-quality issues before modeling.
 
-## Expected results
+**Historical Feature Engineering:** Features such as prior transaction frequency and time since an account's last transaction will help describe past behavior. They will use only strictly earlier time steps, so the model cannot learn from same-step or future activity that may not be available when a transaction is reviewed.
 
-I will test whether any candidate model detects a larger share of fraud than the rule at a comparable false-positive rate on later transactions. I will report the measured recall, precision, PR-AUC, and number of alerts for each approach, without assuming in advance that a model will perform better.
+**Class-Imbalance Handling:** Because fraud is rare, class weights or training-only resampling will give fraud cases more attention during training. Validation and test data will remain unchanged so that evaluation reflects the fraud prevalence in each later period.
 
-## Why this question matters
+**Logistic Regression:** This model provides an interpretable starting point and estimates a fraud probability for each transaction. It will help assess whether a relatively simple combination of transaction and historical features can improve on the rule.
 
-Payment-operations managers need to protect customers from fraud while avoiding unnecessary interruptions to legitimate payments. This comparison gives them evidence for a specific choice: whether a model could help prioritize transactions for human review and detect more fraud without increasing the false-alert rate compared with the existing rule. It will not recommend automatically declining payments. Since the data is synthetic, the findings can help decide whether to test the approach further, but a real-data pilot is needed before making operational decisions.
+**Random Forest and XGBoost:** These tree-based models can capture more complex relationships, such as a transaction amount being unusual in combination with an account's recent activity. Comparing them with Logistic Regression will show whether that added complexity improves detection in this dataset.
 
-## Data Sources and Plan
+**Hyperparameter Tuning:** Randomized search will compare settings such as regularization strength for Logistic Regression and maximum tree depth for Random Forest and XGBoost. Comparing training and validation performance will help identify overfitting or underfitting; tuning can help balance them but cannot guarantee either is eliminated.
 
-**Data sources:**
+**Evaluation and Validation:** Training, validation, and test data will be ordered by time to assess performance on later transactions. On validation data, model settings and a decision threshold will be selected, aiming to match the `isFlaggedFraud` rule's false-positive rate when feasible. The untouched test period will then show how well the comparison holds: I will report recall and the actual false-positive rate for both model and rule, alongside precision, PR-AUC, ROC-AUC, a confusion matrix, and alert count.
 
-- PaySim: [kaggle.com/datasets/ealaxi/paysim1](https://www.kaggle.com/datasets/ealaxi/paysim1)
-- Online Payments Fraud Detection Dataset: [kaggle.com/datasets/youssefdessouky/online-payments-fraud-detection-dataset](https://www.kaggle.com/datasets/youssefdessouky/online-payments-fraud-detection-dataset)
+#### **4. Expected Results**
 
-**Plan:**
+The analysis is expected to produce four practical outputs:
 
-1. Balance the data (class weights, or resampling on the training set only).
-2. Explore correlation between features.
-3. Try different models and keep the one with the best score.
+1. **A fraud-pattern summary:** Charts showing how fraud in PaySim varies by transaction type, amount, and time.
+2. **Trained fraud-detection models:** Models that assign a fraud-risk score to each transaction for comparison with the existing rule.
+3. **A model-versus-rule comparison:** A table showing how much fraud each approach detects and how often it flags legitimate transactions on later data. It will also include precision, PR-AUC, ROC-AUC, and a confusion matrix.
+4. **A review-workload estimate:** The number and share of transactions each approach flags, helping managers judge how many cases would need attention.
+
+The results may show that a model detects more fraud at a comparable false-positive rate, or that it does not. I will report the actual results rather than assume an improvement.
+
+#### **5. Why This Question Is Important**
+
+Payment teams need to find fraudulent transactions without overwhelming reviewers or unnecessarily inconveniencing legitimate customers. A rule can be straightforward to apply, but it may miss patterns that a model could identify from transaction details and past activity.
+
+If a model catches more fraud while flagging legitimate transactions at a comparable rate, managers would have evidence to consider a real-data pilot. If it does not, the existing rule remains a useful baseline. Either way, the comparison and alert counts make the trade-off easier to understand.
+
+Because PaySim is synthetic, the results cannot prove that a model will work in a real payment system. Any pilot would need validation on real transactions before operational use; this project does not propose automatically declining payments.
