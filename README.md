@@ -6,7 +6,7 @@ This project builds a supervised binary-classification model that predicts wheth
 
 The work covers data acquisition, cleaning, EDA, feature engineering, class-imbalance handling, and a comparison of Logistic Regression, Random Forest, and XGBoost. Models are evaluated with precision, recall, F1-score, PR-AUC, ROC-AUC, and confusion matrices. This is a public-data capstone that demonstrates foundational payment-fraud modeling.
 
-# Problem Statement: Detecting Fraud in Mobile-Money Transactions
+## Detecting Fraud in Mobile-Money Transactions
 
 ## Business decision
 
