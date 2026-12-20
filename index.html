@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fraud Triage | Machine Learning Case Study</title>
+<style>
+:root{--ink:#1f2933;--mut:#616e7c;--bg:#f7f9fb;--card:#fff;--acc:#2f5d9e;--bad:#b4492d;--good:#2e7d4f;--line:#dde3ea}
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:900px;margin:0 auto;padding:0 22px}
+header{background:linear-gradient(135deg,#17315c,#2f5d9e);color:#fff;padding:56px 0 44px}
+header h1{margin:0 0 6px;font-size:2.3rem}header p.sub{margin:0 0 18px;opacity:.85;font-size:1.1rem}header p.lead{max-width:760px;opacity:.95}
+.tags{margin:16px 0;display:flex;flex-wrap:wrap;gap:8px}.tags span{background:rgba(255,255,255,.15);padding:3px 11px;border-radius:99px;font-size:.85rem}
+.btns a{display:inline-block;margin:6px 8px 0 0;padding:9px 18px;border-radius:6px;background:#fff;color:#17315c;text-decoration:none;font-weight:600}
+.btns a.alt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+section{padding:34px 0;border-bottom:1px solid var(--line)}h2{margin:0 0 12px;font-size:1.5rem}h3{margin:20px 0 6px;font-size:1.1rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:20px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}.kpi b{font-size:1.9rem;color:var(--acc);display:block}.kpi.bad b{color:var(--bad)}.kpi small{color:var(--mut)}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.93rem}th,td{padding:8px 10px;border:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{background:#eef2f7}
+tr.best td{background:#eaf2ff;font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:16px 0}.warn{border-left:4px solid var(--bad)}
+.note{color:var(--mut);font-size:.9rem}img{max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+input[type=range]{width:100%}.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:14px}
+.out div{background:#eef2f7;border-radius:8px;padding:10px 12px}.out b{font-size:1.6rem;display:block;color:var(--good)}.out div.m b{color:var(--bad)}.out div.f b{color:#b7791f}
+.tog{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.tog button{border:1px solid var(--acc);background:#fff;color:var(--acc);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:.9rem}.tog button.on{background:var(--acc);color:#fff}
+.bar{display:flex;align-items:center;margin:6px 0;gap:10px}.bar span.l{width:230px;font-size:.9rem}.bar div.t{flex:1;background:#e6ebf1;border-radius:4px}.bar div.f{background:var(--acc);color:#fff;padding:2px 8px;border-radius:4px;font-size:.85rem}
+footer{padding:28px 0;color:var(--mut);font-size:.9rem}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--acc);border-radius:10px;padding:14px 16px}
+.card h4{margin:0 0 6px;font-size:1.02rem}.card .big{font-size:1.5rem;font-weight:700;color:var(--acc)}.card.r{border-top-color:var(--bad)}.card.g{border-top-color:var(--good)}
+.card p{margin:4px 0;font-size:.92rem}.callout{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:14px 18px;margin:14px 0}
+.callout h3{margin:0 0 6px}.q{background:#eaf2ff;border-radius:10px;padding:16px 18px;margin:16px 0}
+ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
+</style></head><body>
+<header><div class="wrap">
+<h1>Fraud Triage</h1>
+<p class="sub">Ranking Mobile-Money Transactions by Fraud Risk, and Measuring What Each Review Size Buys</p>
+<p class="lead">Every fraud team has a hidden problem: it cannot review everything, and nobody can say what each review size buys. This project trained four models on 6,362,620 simulated mobile-money transactions to rank them by fraud risk, then counted, at each review size, the frauds caught, the frauds missed and the false alarms. On the final month of the simulated data (inspected repeatedly while developing, so an observation about that month, not an estimate for future data), reviewing the riskiest 1% (about 600 a day) caught 71% of fraud, missed 1,153 and raised 6,333 false alarms. Give the model account balances and it finds nearly everything, which looks like an artifact of the simulator.</p>
+<div class="tags"><span>Gradient Boosting</span><span>XGBoost</span><span>Random Forest</span><span>Logistic Regression</span><span>PaySim Simulated Data</span><span>11 Features (17 with Balances)</span><span>Time-Ordered Testing</span><span>scikit-learn</span></div>
+<div class="btns"><a href="#try">Try the Review Slider</a><a class="alt" href="fraud_modeling.ipynb">View Full Notebook</a></div>
+</div></header>
+
+<div class="wrap">
+<section><h2>What This Project Does</h2>
+<p>A payment provider handles millions of transactions, and a tiny share are fraud. Analysts can only look at a few thousand a day. Most systems answer "is this transaction fraud?" with a yes or no, which hides the real trade-off: look at more transactions and you miss less fraud but waste more time on legitimate payments.</p>
+<p>This project uses <b>supervised machine learning (classification)</b> to rank every transaction from riskiest to safest. A team then picks how many to review, and the results show what that choice would have bought on this data: frauds caught, frauds missed and false alarms.</p>
+<div class="kpis">
+<div class="kpi"><b>6.36M</b>Transactions analysed<br><small>PaySim simulated mobile-money data, 8,213 fraud (0.13%).</small></div>
+<div class="kpi"><b>71%</b>Of fraud caught<br><small>Reviewing the riskiest 1% (about 600 a day) of the inspected test month.</small></div>
+<div class="kpi bad"><b>1,153</b>Frauds missed (false negatives)<br><small>Out of 4,006 real frauds. These go through.</small></div>
+<div class="kpi bad"><b>6,333</b>False alarms (false positives)<br><small>Legitimate payments reviewed anyway: 69% of everything reviewed.</small></div>
+</div>
+<p class="note"><b>Read these as observations about one simulated month.</b> The test month is the final 15% of the data (steps 379&ndash;743, 918,617 transactions, 4,006 frauds). It was inspected repeatedly while developing the models (feature sets, tuning objective, ensembles), so it is not a clean final evaluation. The numbers may be optimistic, and the size of any optimism cannot be estimated from this evaluation. They are for the realistic setting, with no account-balance information.</p></section>
+
+<section><h2>The Business Problem</h2>
+<p>Think of airport security. Officers cannot search every passenger, so they choose whom to check. Check too few and a threat gets through. Check too many and the queue grows and honest travellers are delayed. The useful question is never "is this passenger dangerous?" but "who should we check first, and how many can we afford to check?" Fraud review is the same decision, made millions of times.</p>
+<p>Any organisation moving money faces it: banks, card networks, wallets and payment processors. Rules and thresholds are often set by hand, and nobody can say how many frauds a given review size catches or how many false alarms it costs. This project uses PaySim, a public simulated dataset built from aggregates of real mobile-money logs, as a measurable case study of that decision.</p>
+<div class="callout"><h3>Fraud is rare, so averages mislead</h3>Only 0.13% of transactions are fraud. A model that flags nothing is 99.87% "accurate" and completely useless, so accuracy is not used here. What counts is how many frauds are caught and missed for a given amount of review.</div>
+<div class="callout"><h3>Every mistake has a different price</h3>A missed fraud (false negative) is lost money. A false alarm (false positive) wastes analyst time or, if the payment is declined, upsets a good customer. PaySim has no cost figures, so this project shows both counts side by side instead of picking a winner.</div>
+<div class="callout"><h3>Fraud changes over time</h3>Fraud was 0.08% of transactions in the training period and 0.44% in the test period. A model that looks fine on old data can behave differently on new data, so everything here is tested on a later period than it trained on.</div>
+<div class="q"><b>The business question:</b> using only what a payment system knows when a transaction arrives, how much fraud can we catch at a given review workload, and how many false alarms does that cost?</div></section>
+
+<section><h2>The Data and What Was Measured</h2>
+<p>The dataset is <a href="https://www.kaggle.com/datasets/ealaxi/paysim1">PaySim</a> from Kaggle: <b>6,362,620 rows, 11 columns</b>, one simulated month of mobile-money activity generated from aggregates of real transaction logs. Each row records the transaction type (CASH_IN, CASH_OUT, DEBIT, PAYMENT, TRANSFER), the amount, the hour, the sender and receiver account balances before and after, and whether it was fraud.</p>
+<p>Fraud appears only in <b>TRANSFER</b> (4,097 cases) and <b>CASH_OUT</b> (4,116 cases). PaySim is a single synthetic source, which makes it good for demonstrating a method and unreliable for predicting real-world performance. The exploratory analysis is in a separate project, <code>capstone-eda</code>.</p>
+<img src="images/transaction_type.png" alt="Transaction counts and fraud rates by type"></section>
+
+<section><h2>How the Data Was Prepared</h2>
+<p>The data had <b>no missing values, no duplicate rows and no negative amounts</b>, so no rows were dropped or filled in. Transactions were sorted by time. Amounts were log-scaled because they range from tiny to millions. Transaction type was converted to yes/no columns. Sender and receiver names were used only to count earlier activity, never as features, and the dataset's own <code>isFlaggedFraud</code> rule column was excluded.</p>
+<h3>Splitting the data by time</h3>
+<p>A random split would let the model learn from the future. Instead the month was split in time order: the <b>first 70% trains</b> (steps 1&ndash;323, 4.46M rows), the <b>next 15% chooses settings</b> (steps 324&ndash;378) and the <b>last 15% is the test</b> (steps 379&ndash;743, 918,617 rows). The headline counts come from the test month. The comparisons also use cross-validation on the training period and the validation period. The test month was inspected repeatedly while developing the models, so it is not a clean final test.</p></section>
+
+<section><h2>Information the Models Used</h2>
+<p>Only what a payment system knows <em>when the transaction arrives</em>:</p>
+<ul class="plain">
+<li><b>Transaction type</b> (5 yes/no columns): fraud only happens in TRANSFER and CASH_OUT.</li>
+<li><b>Amount (log scale):</b> fraud amounts are much larger (median about 441K against 75K).</li>
+<li><b>Hour of day and a night flag:</b> the fraud rate peaks in the early hours, when ordinary traffic is low.</li>
+<li><b>Sender and receiver history:</b> how many earlier transactions each account had. Only earlier ones count, never later ones.</li>
+<li><b>Merchant flag:</b> whether the receiver is a merchant account.</li>
+</ul>
+<p>That is <b>11 features</b>. A second run added <b>6 more: the account balances before the transaction</b> (sender and receiver), the share of the sender's balance being moved, whether it empties the account, whether the sender balance is zero, and whether the receiver account is empty. That is 17 features, and it is reported separately below.</p>
+<div class="box warn"><b>Never used: balances after the transaction.</b> They record the outcome (a cancelled fraud leaves a telltale balance), so a real system would not have them when it must decide. Scores with them are near perfect and mean nothing.</div></section>
+
+<section><h2>How the Modelling Was Done</h2>
+<p>Four models were compared, each tuned with a random search over its settings (25 tries for XGBoost, 15 for Gradient Boosting, 12 for Random Forest, 8 for Logistic Regression). Tuning used time-ordered cross-validation inside the training period: each fold trains on earlier days and checks itself on the following days. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, the way the results are reported.</p>
+<p><b>Ranking score:</b> one 0-to-1 number for how well a model puts real fraud at the top of its list. It is reported alongside and used in the bias and variance check. A random ranking scores about the share of transactions that are fraud (0.13% overall, 0.44% in the test period).</p>
+<p class="note">In the charts, <em>recall</em> is the share of all fraud that is caught, and <em>precision</em> is the share of reviewed payments that are really fraud.</p>
+<h3>The models, in fraud terms</h3>
+<ul class="plain">
+<li><b>Logistic Regression (baseline): a points checklist.</b> Each signal (large amount, TRANSFER type, night hour) adds or removes risk points, and the points are summed. It cannot express a combination such as "large TRANSFER, at night, to an account with no history". That is why it underfits: it catches only 40% of fraud at a 1% review size.</li>
+<li><b>Random Forest: a panel of analysts working independently.</b> Each tree learns its own set of if-then rules from a random slice of the transactions (for example "TRANSFER, large amount, receiver with few earlier transactions, so risky"), and the trees vote. Their rules can fit the training data much better than later days: it scored 0.71 on the data it trained on and 0.30 in cross-validation, a larger gap than the boosted models show.</li>
+<li><b>Gradient Boosting and XGBoost: analysts who study the misses.</b> The first tree learns the obvious rules (big TRANSFERs and CASH_OUTs are risky). Each later tree concentrates on the frauds the earlier ones still let through, such as smaller or more ordinary-looking payments, and corrects them. This mirrors how a fraud team improves its rules by reviewing what slipped past. Their training and cross-validation scores are close (0.46 and 0.40 for Gradient Boosting, 0.45 and 0.42 for XGBoost). The signals these models leaned on most were the amount, how many earlier transactions the receiver had, whether the receiver is a merchant, and the hour of day.</li>
+</ul>
+</section>
+
+<section><h2>How the Models Compared</h2>
+<p>Realistic setting (11 features). Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, using time-ordered folds inside the training period.</p>
+<h3>Observed on the inspected test month: reviewing the riskiest 1% (604 a day)</h3>
+<table><tr><th>Model</th><th>Frauds caught (true positives)</th><th>Frauds missed (false negatives)</th><th>False alarms (false positives)</th><th>% of fraud caught</th></tr>
+<tr class="best"><td>XGBoost</td><td>2,853</td><td>1,153</td><td>6,333</td><td>71%</td></tr>
+<tr><td>Gradient Boosting</td><td>2,857</td><td>1,149</td><td>6,329</td><td>71%</td></tr>
+<tr><td>Random Forest</td><td>2,809</td><td>1,197</td><td>6,377</td><td>70%</td></tr>
+<tr><td>Logistic Regression</td><td>1,587</td><td>2,419</td><td>7,599</td><td>40%</td></tr></table>
+<h3>Development-set evidence: share of fraud caught at 600 reviews a day</h3>
+<table><tr><th>Model</th><th>Cross-validation (3 time-ordered folds, training period)</th><th>Validation period (steps 324&ndash;378)</th></tr>
+<tr><td>XGBoost</td><td>50.4%</td><td>45.6%</td></tr>
+<tr><td>Gradient Boosting</td><td>50.3%</td><td>45.4%</td></tr>
+<tr><td>Random Forest</td><td>47.5%</td><td>42.9%</td></tr>
+<tr><td>Logistic Regression</td><td>21.0%</td><td>21.8%</td></tr></table>
+<p class="note">Fold-to-fold spread in cross-validation is about 2 to 4 points. These comparisons were part of development, and the objective and feature sets were chosen after the test month had been seen, so they are development-set evidence, not independent evidence.</p>
+<h3>Bias and variance check</h3>
+<p>Each tuned model's ranking score on its own training data against its cross-validation score:</p>
+<table><tr><th>Model</th><th>Score on training data</th><th>Cross-validation</th><th>What it shows</th></tr>
+<tr><td>Logistic Regression</td><td>0.12</td><td>0.11</td><td style="text-align:left">Underfits (high bias): poor even on data it has seen</td></tr>
+<tr><td>Random Forest</td><td>0.71</td><td>0.30</td><td style="text-align:left">Large gap: fits the training data far better than later days</td></tr>
+<tr><td>Gradient Boosting</td><td>0.46</td><td>0.40</td><td style="text-align:left">Small gap</td></tr>
+<tr><td>XGBoost</td><td>0.45</td><td>0.42</td><td style="text-align:left">Small gap</td></tr></table>
+<p class="note">Compare these two columns only: the test month has a higher fraud rate, so test scores are not comparable with them.</p>
+<h3>What can be said about the choice of model</h3>
+<ul class="plain">
+<li><b>Trees against Logistic Regression:</b> a large gap (70&ndash;71% against 40% at the 1% review size, 47&ndash;50% against 21% in cross-validation). The direction is the same in cross-validation, on the validation period and on the test month. A straight-line model cannot express combinations such as "large amount, at night, to an account with no history".</li>
+<li><b>Boosted trees against Random Forest:</b> the boosted models lead on the ranking score and in cross-validation by small margins, and by 44&ndash;48 frauds at the 1% review size (no interval computed). The analysis did not establish a reliable difference in frauds caught.</li>
+<li><b>XGBoost against Gradient Boosting:</b> the analysis did not establish a reliable difference. The evidence is mixed. On the validation period XGBoost is ahead by about one fraud (45.6% against 45.4%). Cross-validation is 50.4% against 50.3% (fold noise about 2 points). On the test month XGBoost has the higher ranking score (0.598 against 0.591; paired bootstrap interval for the gap 0.006 to 0.015), but at the 1% review size Gradient Boosting catches 4 more frauds (2,857 against 2,853). I do not read this as a stable ranking.</li>
+<li><b>Which one is shown:</b> the notebook's rule picks the validation winner, XGBoost, by about one fraud. That is not evidence of a real difference. I would treat the two as interchangeable and ship whichever is simpler to run: Gradient Boosting comes with scikit-learn, while XGBoost needed an extra system library on my machine.</li>
+<li><b>Tuning</b> added about +0.02 to +0.04 on the ranking score for the tree models.</li>
+</ul>
+<img src="images/tuned_pr_and_scores_A.png" alt="Score distribution and precision-recall curves for the tuned models"></section>
+
+<section><h2>Ensemble Techniques</h2>
+<p>An ensemble combines several models in the hope of a better prediction than any one of them alone. That is an aim, not a guarantee. Four approaches were tried, in fraud terms:</p>
+<ul class="plain">
+<li><b>Bagging:</b> fit many versions of a model on bootstrap samples of the transactions and average their predictions, like asking several analysts who each studied different cases. Random Forest is one form of it: bagged decision trees that also randomize which features each split may use. Plain bagging without that feature randomization was not run.</li>
+<li><b>Boosting (Gradient Boosting, XGBoost):</b> trees added one after another, each correcting the earlier predictions. Like a team that reviews its misses and adds a rule for each.</li>
+<li><b>Voting:</b> combine already-trained models. <em>Hard</em>: rank a transaction by how many of the three models place it in their own top 1%. <em>Soft</em>: average their risk scores (or ranks). <em>Weighted</em>: give better models more say, with weights chosen on the validation period.</li>
+<li><b>Stacking:</b> a small second model learns how much to trust each base model, fitted on the validation period.</li>
+</ul>
+<p>Voting and stacking here combine separate trained models; they are not bagging. Observed on the inspected test month, riskiest 1% (9,186 transactions):</p>
+<table><tr><th>Approach</th><th>Frauds caught</th><th>Frauds missed</th><th>False alarms</th><th>% caught</th></tr>
+<tr><td>Single decision tree (depth 10, not tuned)</td><td>2,734</td><td>1,272</td><td>6,452</td><td>68.2%</td></tr>
+<tr><td>Random Forest (bagged trees with random features)</td><td>2,809</td><td>1,197</td><td>6,377</td><td>70.1%</td></tr>
+<tr><td>Gradient Boosting (boosting)</td><td>2,857</td><td>1,149</td><td>6,329</td><td>71.3%</td></tr>
+<tr><td>XGBoost (boosting)</td><td>2,853</td><td>1,153</td><td>6,333</td><td>71.2%</td></tr>
+<tr><td>Hard vote (3 models)</td><td>2,868</td><td>1,138</td><td>6,318</td><td>71.6%</td></tr>
+<tr><td>Soft vote: average probability</td><td>2,870</td><td>1,136</td><td>6,316</td><td>71.6%</td></tr>
+<tr><td>Soft vote: average rank</td><td>2,875</td><td>1,131</td><td>6,311</td><td>71.8%</td></tr>
+<tr><td>Weighted vote (RF 0.2, GB 0.3, XGB 0.5)</td><td>2,876</td><td>1,130</td><td>6,310</td><td>71.8%</td></tr>
+<tr><td>Stacking (logistic meta-model)</td><td>2,862</td><td>1,144</td><td>6,324</td><td>71.4%</td></tr></table>
+<p>Every row uses the same evaluation rows (the 918,617 transactions of the inspected test month) and the same review budget (the riskiest 1%, 9,186 transactions). The tuned approaches fall within 67 frauds of each other (70.1% to 71.8%), and the combinations are within 19 frauds of the best single model in this table (weighted vote 2,876 against Gradient Boosting 2,857). In this sample the analysis did not establish a reliable gain from combining models. The voting weights and stacking model were fitted on the validation period, so their validation scores are in-sample and are not independent evidence. The "single decision tree" row is a reference, not a tuned model.</p></section>
+<section id="try"><h2>What Each Review Size Buys</h2>
+<p>Counts on the inspected test month (steps 379&ndash;743, 15 days), from XGBoost, a model chosen during development. They are observations about this month, not estimates for future data. Review more and the misses fall, but the false alarms grow much faster.</p>
+<div class="cards">
+<div class="card g"><h4>Top 0.1%: 60 a day</h4><p class="big">22% caught</p><p>899 frauds caught</p><p>3,107 missed</p><p>19 false alarms</p></div>
+<div class="card"><h4>Top 0.5%: 302 a day</h4><p class="big">58% caught</p><p>2,308 frauds caught</p><p>1,698 missed</p><p>2,285 false alarms</p></div>
+<div class="card"><h4>Top 1%: 604 a day</h4><p class="big">71% caught</p><p>2,853 frauds caught</p><p>1,153 missed</p><p>6,333 false alarms</p></div>
+<div class="card r"><h4>Top 2%: 1,208 a day</h4><p class="big">83% caught</p><p>3,312 frauds caught</p><p>694 missed</p><p>15,060 false alarms</p></div>
+</div>
+<p class="note">The test month is 365 hourly steps, 15.2 days, so 1% of its 918,617 transactions (9,186) is about 604 reviews a day on average. PaySim is a quarter-scale sample and its daily volume is uneven (about 121,000 a day early in the test month, 18,000 late), so read "a day" as an average, not a real-world volume.</p>
+<h3>Try it yourself</h3>
+<div class="tog"><button id="bA" class="on">Realistic: no balance information</button><button id="bP">With account balances (PaySim shortcut)</button></div>
+<div class="box">
+<label for="s"><b>Review the riskiest <span id="pct">1.00</span>% of transactions</b> (about <span id="perday">-</span> a day)</label>
+<input id="s" type="range" min="0" max="99" value="19">
+<div class="out">
+<div><b id="tp">-</b>frauds caught (true positives)</div>
+<div class="m"><b id="fn">-</b>frauds missed (false negatives)</div>
+<div class="f"><b id="fp">-</b>false alarms (false positives)</div>
+<div><b id="prec">-</b>of reviewed payments are fraud</div>
+</div>
+<p id="cap" class="note" style="margin-bottom:0"></p></div>
+<p class="note">Where to stop depends on what an analyst hour costs against what a missed fraud costs. PaySim has neither number. These counts also assume every flagged payment is actually reviewed and that the analyst correctly spots fraud when they see it. PaySim has no review data, so real queues, delays and reviewer errors would lower the catch rate. Slider data: XGBoost (realistic) and Gradient Boosting (with balances), both chosen on the validation period.</p></section>
+
+<section><h2>What the Results Show</h2>
+<h3>1. Observed on this data (descriptive)</h3>
+<div class="callout"><h3>Fraud is concentrated and its rate moves</h3>Fraud appears only in TRANSFER and CASH_OUT. It was 0.08% of transactions in the training period and 0.44% in the test month, while legitimate traffic fell from about 121,000 to 18,000 a day and fraud stayed near 260 a day.</div>
+<div class="callout"><h3>Balances after the transaction reveal the outcome</h3>For TRANSFER and CASH_OUT, the receiver's balance is unchanged after 49.8% of frauds, against 0.1% of legitimate payments. That information does not exist when a payment must be decided, so it was excluded.</div>
+<div class="callout" style="border-left-color:var(--bad)"><h3>One exact-balance rule separates fraud in every period</h3>Among TRANSFER and CASH_OUT, flagging transactions whose amount exactly equals the sender's balance flags 3,567 transactions in the training period, 559 in the validation period and 3,892 in the test month, all of them fraud, catching 97.9%, 99.1% and 97.2% of frauds. That is consistency across periods in this dataset. I found the rule after inspecting test rows, so it is not a pre-specified check, and it does not prove that the simulator scripts fraud this way. A legitimate base rate of exactly zero does look unlike real customers, who sometimes cash out in full.
+<table style="margin-top:10px"><tr><th>Review the riskiest 1% (test month)</th><th>Frauds missed (false negatives)</th><th>False alarms (false positives)</th></tr>
+<tr><td>Without balance information (XGBoost)</td><td>1,153</td><td>6,333</td></tr>
+<tr><td>With sender and receiver balances (Gradient Boosting)</td><td>0</td><td>5,180</td></tr></table></div>
+<div class="callout"><h3>Where the realistic model misses</h3>At the alert threshold chosen on the validation period, XGBoost caught 22% of frauds in the smallest fifth by amount, 24% in the next, 29% in the middle and 79% in the largest fifth. It caught 47% of CASH_OUT frauds and 40% of TRANSFER frauds.</div>
+<div id="bars"></div>
+<div class="callout"><h3>Alert thresholds and review budgets behave differently</h3>The threshold chosen on the validation period caught 43.5% of fraud on the test month, while a fixed 1% review size caught 71%. At a fixed 604 reviews a day, the share caught in the three parts of the test month was 64%, 74% and 82%. It rose because legitimate traffic fell while fraud stayed flat, so it says little about decay.</div>
+<h3>2. Development-set comparisons (exploratory)</h3>
+<ul class="plain">
+<li>Tree models clearly ahead of Logistic Regression, with the same direction in cross-validation, on the validation period and on the test month.</li>
+<li>No reliable difference established between boosted trees and Random Forest in frauds caught, or between XGBoost and Gradient Boosting.</li>
+<li>Combining models (voting, stacking) did not establish a reliable gain over the best single model in this sample.</li>
+<li>With balance information, every tree model catches all or nearly all fraud within a 1% review size, so tuning and model choice stop mattering.</li>
+</ul>
+<h3>3. Claims that need fresh evaluation</h3>
+<ul class="plain">
+<li>How much fraud this approach would catch on future data or on real transactions.</li>
+<li>Whether the balance signal exists in real data.</li>
+<li>Whether performance holds up over months of deployment without retraining.</li>
+<li>Whether any ensemble helps beyond this sample.</li>
+<li>The review size that is cheapest, which needs real costs.</li>
+</ul></section>
+
+<section><h2>What the Results Mean in Practice</h2>
+<p>Illustrations from the inspected test month, with no cost figures assumed. XGBoost, realistic setting.</p>
+<ul class="plain">
+<li><b>Top 0.1% (60 a day): very precise, very narrow.</b> 98% of these payments were fraud (899 of 918), but they held only 22% of all fraud.</li>
+<li><b>Top 0.5% to 1% (302 to 604 a day): the working range.</b> 58% to 71% of fraud was caught, with 2,285 to 6,333 false alarms. Precision fell from 50% to 31% across this range.</li>
+<li><b>Beyond 1%: diminishing returns.</b> Going from 1% to 2% of transactions caught 459 more frauds (71% to 83%) but added 8,727 more false alarms. Whether that pays off depends on what an analyst hour costs against a missed fraud, which PaySim does not say.</li>
+<li><b>Small frauds need another control.</b> Ranking alone caught under a quarter of the smallest two-fifths.</li>
+<li><b>Size the queue by capacity, not by cut-off.</b> A probability cut-off set on the validation period caught 43.5% of fraud, against 71% for a fixed 1% queue.</li>
+</ul>
+<h3>What to build next</h3>
+<ul class="plain">
+<li><b>A fresh evaluation:</b> a new month or a different dataset, specified before looking at it.</li>
+<li><b>Cost-based review size:</b> price an analyst hour and a missed fraud, then choose the size that minimises total cost.</li>
+<li><b>Threshold recalibration:</b> make the alert cut-off follow the current fraud rate.</li>
+<li><b>History features for small frauds:</b> transaction velocity and sender-receiver relationships.</li>
+</ul></section>
+
+<section><h2>Evaluation Limits</h2>
+<ul class="plain">
+<li><b>One simulated month, one source.</b> Synthetic data, no device, location or customer-history signals.</li>
+<li><b>The test month was used repeatedly during development</b> (to choose feature sets, the tuning objective and which ensembles to build), so its results may be optimistic. The size of any optimism cannot be estimated from this evaluation.</li>
+<li><b>The validation period was also seen during development.</b> Voting weights and the stacking model were fitted on it, so their validation scores are in-sample.</li>
+<li><b>Cross-validation uses training rows only,</b> but the objective and features were chosen after seeing test results, so it is development evidence, not independent evidence.</li>
+<li><b>Review is assumed perfect:</b> every flagged payment is reviewed and fraud is correctly spotted. PaySim has no review data.</li>
+<li><b>Ranking ties</b> are broken by one deterministic rule everywhere (highest score first, then the earlier transaction).</li>
+<li><b>Models were trained once</b> on the first 70% of the month and not retrained, so robustness to drift over time was not tested.</li>
+</ul></section>
+<section><h2>Tools and Technologies Used</h2>
+<p>Python, pandas, NumPy, scikit-learn, XGBoost, Matplotlib, Jupyter Notebook, and plain HTML and JavaScript for this page.</p></section>
+
+<section><h2>Explore the Project</h2>
+<ul class="plain">
+<li><a href="fraud_modeling.ipynb">Full Analysis Notebook</a>: features, models, tuning and evaluation in one file.</li>
+</ul></section>
+</div>
+<footer><div class="wrap">Fraud Triage &middot; Machine Learning Case Study &middot; &copy; 2026</div></footer>
+
+<script>
+const C = {"A": {"model": "XGBoost", "total": 918617, "fraud": 4006, "days": 15.2, "pts": [[0.05, 30, 457, 459], [0.1, 60, 899, 918], [0.15, 91, 1306, 1377], [0.2, 121, 1581, 1837], [0.25, 151, 1727, 2296], [0.3, 181, 1900, 2755], [0.35, 211, 2004, 3215], [0.4, 242, 2129, 3674], [0.45, 272, 2227, 4133], [0.5, 302, 2308, 4593], [0.55, 332, 2371, 5052], [0.6, 362, 2438, 5511], [0.65, 393, 2496, 5971], [0.7, 423, 2575, 6430], [0.75, 453, 2629, 6889], [0.8, 483, 2694, 7348], [0.85, 513, 2753, 7808], [0.9, 544, 2800, 8267], [0.95, 574, 2828, 8726], [1.0, 604, 2853, 9186], [1.05, 634, 2895, 9645], [1.1, 664, 2936, 10104], [1.15, 695, 2969, 10564], [1.2, 725, 3001, 11023], [1.25, 755, 3036, 11482], [1.3, 785, 3076, 11942], [1.35, 815, 3109, 12401], [1.4, 846, 3130, 12860], [1.45, 876, 3155, 13319], [1.5, 906, 3177, 13779], [1.55, 936, 3208, 14238], [1.6, 966, 3224, 14697], [1.65, 997, 3243, 15157], [1.7, 1027, 3255, 15616], [1.75, 1057, 3268, 16075], [1.8, 1087, 3281, 16535], [1.85, 1117, 3286, 16994], [1.9, 1148, 3291, 17453], [1.95, 1178, 3302, 17913], [2.0, 1208, 3312, 18372], [2.05, 1238, 3318, 18831], [2.1, 1268, 3326, 19290], [2.15, 1299, 3331, 19750], [2.2, 1329, 3339, 20209], [2.25, 1359, 3351, 20668], [2.3, 1389, 3359, 21128], [2.35, 1419, 3365, 21587], [2.4, 1450, 3371, 22046], [2.45, 1480, 3376, 22506], [2.5, 1510, 3379, 22965], [2.55, 1540, 3386, 23424], [2.6, 1570, 3388, 23884], [2.65, 1601, 3393, 24343], [2.7, 1631, 3397, 24802], [2.75, 1661, 3401, 25261], [2.8, 1691, 3405, 25721], [2.85, 1721, 3409, 26180], [2.9, 1752, 3409, 26639], [2.95, 1782, 3411, 27099], [3.0, 1812, 3413, 27558], [3.05, 1842, 3417, 28017], [3.1, 1872, 3423, 28477], [3.15, 1903, 3426, 28936], [3.2, 1933, 3430, 29395], [3.25, 1963, 3434, 29855], [3.3, 1993, 3438, 30314], [3.35, 2023, 3441, 30773], [3.4, 2054, 3442, 31232], [3.45, 2084, 3447, 31692], [3.5, 2114, 3448, 32151], [3.55, 2144, 3451, 32610], [3.6, 2174, 3454, 33070], [3.65, 2205, 3456, 33529], [3.7, 2235, 3461, 33988], [3.75, 2265, 3465, 34448], [3.8, 2295, 3467, 34907], [3.85, 2325, 3469, 35366], [3.9, 2356, 3469, 35826], [3.95, 2386, 3471, 36285], [4.0, 2416, 3474, 36744], [4.05, 2446, 3477, 37203], [4.1, 2476, 3478, 37663], [4.15, 2507, 3479, 38122], [4.2, 2537, 3480, 38581], [4.25, 2567, 3483, 39041], [4.3, 2597, 3485, 39500], [4.35, 2627, 3485, 39959], [4.4, 2658, 3487, 40419], [4.45, 2688, 3488, 40878], [4.5, 2718, 3488, 41337], [4.55, 2748, 3492, 41797], [4.6, 2778, 3494, 42256], [4.65, 2809, 3494, 42715], [4.7, 2839, 3495, 43174], [4.75, 2869, 3499, 43634], [4.8, 2899, 3499, 44093], [4.85, 2929, 3502, 44552], [4.9, 2960, 3502, 45012], [4.95, 2990, 3503, 45471], [5.0, 3020, 3508, 45930]]}, "P": {"model": "Gradient Boosting", "total": 918617, "fraud": 4006, "days": 15.2, "pts": [[0.05, 30, 459, 459], [0.1, 60, 918, 918], [0.15, 91, 1376, 1377], [0.2, 121, 1835, 1837], [0.25, 151, 2294, 2296], [0.3, 181, 2752, 2755], [0.35, 211, 3206, 3215], [0.4, 242, 3592, 3674], [0.45, 272, 3853, 4133], [0.5, 302, 4005, 4593], [0.55, 332, 4006, 5052], [0.6, 362, 4006, 5511], [0.65, 393, 4006, 5971], [0.7, 423, 4006, 6430], [0.75, 453, 4006, 6889], [0.8, 483, 4006, 7348], [0.85, 513, 4006, 7808], [0.9, 544, 4006, 8267], [0.95, 574, 4006, 8726], [1.0, 604, 4006, 9186], [1.05, 634, 4006, 9645], [1.1, 664, 4006, 10104], [1.15, 695, 4006, 10564], [1.2, 725, 4006, 11023], [1.25, 755, 4006, 11482], [1.3, 785, 4006, 11942], [1.35, 815, 4006, 12401], [1.4, 846, 4006, 12860], [1.45, 876, 4006, 13319], [1.5, 906, 4006, 13779], [1.55, 936, 4006, 14238], [1.6, 966, 4006, 14697], [1.65, 997, 4006, 15157], [1.7, 1027, 4006, 15616], [1.75, 1057, 4006, 16075], [1.8, 1087, 4006, 16535], [1.85, 1117, 4006, 16994], [1.9, 1148, 4006, 17453], [1.95, 1178, 4006, 17913], [2.0, 1208, 4006, 18372], [2.05, 1238, 4006, 18831], [2.1, 1268, 4006, 19290], [2.15, 1299, 4006, 19750], [2.2, 1329, 4006, 20209], [2.25, 1359, 4006, 20668], [2.3, 1389, 4006, 21128], [2.35, 1419, 4006, 21587], [2.4, 1450, 4006, 22046], [2.45, 1480, 4006, 22506], [2.5, 1510, 4006, 22965], [2.55, 1540, 4006, 23424], [2.6, 1570, 4006, 23884], [2.65, 1601, 4006, 24343], [2.7, 1631, 4006, 24802], [2.75, 1661, 4006, 25261], [2.8, 1691, 4006, 25721], [2.85, 1721, 4006, 26180], [2.9, 1752, 4006, 26639], [2.95, 1782, 4006, 27099], [3.0, 1812, 4006, 27558], [3.05, 1842, 4006, 28017], [3.1, 1872, 4006, 28477], [3.15, 1903, 4006, 28936], [3.2, 1933, 4006, 29395], [3.25, 1963, 4006, 29855], [3.3, 1993, 4006, 30314], [3.35, 2023, 4006, 30773], [3.4, 2054, 4006, 31232], [3.45, 2084, 4006, 31692], [3.5, 2114, 4006, 32151], [3.55, 2144, 4006, 32610], [3.6, 2174, 4006, 33070], [3.65, 2205, 4006, 33529], [3.7, 2235, 4006, 33988], [3.75, 2265, 4006, 34448], [3.8, 2295, 4006, 34907], [3.85, 2325, 4006, 35366], [3.9, 2356, 4006, 35826], [3.95, 2386, 4006, 36285], [4.0, 2416, 4006, 36744], [4.05, 2446, 4006, 37203], [4.1, 2476, 4006, 37663], [4.15, 2507, 4006, 38122], [4.2, 2537, 4006, 38581], [4.25, 2567, 4006, 39041], [4.3, 2597, 4006, 39500], [4.35, 2627, 4006, 39959], [4.4, 2658, 4006, 40419], [4.45, 2688, 4006, 40878], [4.5, 2718, 4006, 41337], [4.55, 2748, 4006, 41797], [4.6, 2778, 4006, 42256], [4.65, 2809, 4006, 42715], [4.7, 2839, 4006, 43174], [4.75, 2869, 4006, 43634], [4.8, 2899, 4006, 44093], [4.85, 2929, 4006, 44552], [4.9, 2960, 4006, 45012], [4.95, 2990, 4006, 45471], [5.0, 3020, 4006, 45930]]}};
+let cur = 'A'; const s = document.getElementById('s');
+function setup(){const c=C[cur]; s.max=c.pts.length-1; s.value=c.pts.findIndex(p=>p[0]===1); upd();}
+function upd(){const c=C[cur], p=c.pts[+s.value], flagged=p[3], tp=p[2], fn=c.fraud-tp, fp=flagged-tp;
+ document.getElementById('pct').textContent=p[0].toFixed(2); document.getElementById('perday').textContent=p[1].toLocaleString();
+ document.getElementById('tp').textContent=tp.toLocaleString(); document.getElementById('fn').textContent=fn.toLocaleString();
+ document.getElementById('fp').textContent=fp.toLocaleString(); document.getElementById('prec').textContent=Math.round(100*tp/flagged)+'%';
+ document.getElementById('cap').textContent=`Of ${c.fraud.toLocaleString()} real frauds, ${Math.round(100*tp/c.fraud)}% are caught. Model: ${c.model}, inspected test month of ${c.total.toLocaleString()} transactions (${c.days} days).`;}
+s.addEventListener('input',upd);
+for(const k of ['A','P']) document.getElementById('b'+k).addEventListener('click',()=>{cur=k;document.getElementById('bA').classList.toggle('on',k==='A');document.getElementById('bP').classList.toggle('on',k==='P');setup();});
+setup();
+const bins=[["Smallest fifth (typical amount ~44K)",22.3],["2nd (~177K)",24.1],["3rd (~460K)",28.8],["4th (~1.2M)",63.4],["Largest fifth (~5.0M)",79.2]];
+document.getElementById('bars').innerHTML='<p class="note" style="margin:6px 0">Share of frauds caught in each size group (frauds split into five equal groups by amount):</p>'+bins.map(b=>`<div class="bar"><span class="l">${b[0]}</span><div class="t"><div class="f" style="width:${b[1]}%">${b[1]}% caught</div></div></div>`).join('');
+</script></body></html>

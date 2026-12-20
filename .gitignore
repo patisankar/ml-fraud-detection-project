@@ -1,0 +1,7 @@
+# raw dataset (download from Kaggle: ealaxi/paysim1)
+PS_*.csv
+*.csv.zip
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
+MY_NOTES.md

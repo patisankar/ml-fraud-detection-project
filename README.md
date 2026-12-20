@@ -1,55 +1,84 @@
-## Capstone project
+### Finding Fraud in Mobile-Money Transactions (PaySim)
 
-### **Mobile-Money Fraud Detection**
+#### Executive summary
+A fraud team cannot review every payment, so this project ranks 6.36M simulated mobile-money transactions by fraud risk and counts what each review size would have bought. On the final month of the simulated data (918,617 transactions, 4,006 frauds), reviewing the riskiest 1% (about 600 a day) caught **71% of fraud (2,853 frauds)**, missed 1,153 (false negatives) and raised 6,333 false alarms (false positives), so 31% of what was reviewed was fraud. **These are observations about one simulated month that I inspected repeatedly while developing the models. They are not an estimate of future performance, they may be optimistic, and the size of any optimism cannot be estimated from this evaluation.** Giving the model account balances makes fraud almost trivially easy to find, which looks like an artifact of the simulator.
 
-#### **1. Overview of the Question**
+#### Rationale
+Missed fraud is lost money. False alarms waste analyst time or block good customers. A single yes/no model hides that trade-off. A ranking lets a team pick its review size and see the cost on both sides.
 
-**Can machine-learning models detect more fraudulent mobile-money transactions than PaySim's `isFlaggedFraud` rule at the same false-positive rate, using transaction amount, type, timing, and transaction history while excluding data that could reveal the fraud outcome?**
+#### Research Question
+Using only what a payment system knows when a transaction arrives, how much fraud would have been caught at a given review workload on this data, and how many false alarms would that cost?
 
-A payment-operations manager could use this analysis to decide whether machine-learning models should prioritize transactions for human review. The decision is whether a model detects more fraud than the existing rule at a comparable false-positive rate.
+#### Data Sources
+[PaySim on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1): 6,362,620 simulated transactions, 8,213 fraud (0.13%), no missing values or duplicates. One synthetic source, so results show what the method does here, not how it would perform on real payments. Exploratory analysis is in the separate `capstone-eda` project.
 
-PaySim is synthetic, so the results can support a decision to run a real-data pilot, but they cannot establish production performance. The analysis will not recommend automatically declining transactions.
+#### Methodology
+Everything is in one notebook, [fraud_modeling.ipynb](fraud_modeling.ipynb).
+- **Features:** type, amount, hour of day, how many earlier transactions the sender and receiver had, merchant flag (11 features). A second run adds account balances from *before* the transaction (17 features). Balances *after* the transaction record the outcome and are never used.
+- **Time-ordered split:** the first 70% of the month trains (steps 1–323), the next 15% is the validation period (324–378), the last 15% is the test month (379–743). Fraud is rarer early (0.08%) than in the test month (0.44%).
+- **Models:** Logistic Regression, Random Forest, Gradient Boosting and XGBoost, each tuned by random search. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, using time-ordered folds inside the training period. Ensembles (voting, stacking) were also compared.
+- **Ranking ties:** one deterministic rule everywhere: highest score first, ties broken by row order (the earlier transaction wins).
+- **Reporting:** at a fixed review size, frauds caught (true positives), frauds missed (false negatives) and false alarms (false positives). Accuracy is not used.
 
-#### **2. Type of Data to Be Used**
+#### Results
 
-I plan to use the [PaySim dataset on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1).
+##### 1. Observed on this data (descriptive)
+Realistic setting (no balance information), riskiest 1% of the test month (9,186 transactions, 604 a day). XGBoost is shown because the notebook's validation rule picked it; see the model comparison below.
 
-- **Rows and target:** Each row represents one mobile-money transaction. `isFraud` is the target, and `isFlaggedFraud` is reserved as a rule-based baseline rather than a model input.
-- **Model inputs:** Transaction amount, transaction type, time step, and sender- or recipient-history features constructed from strictly earlier transactions.
-- **Excluded fields:** Raw account identifiers, balance fields, and any fields that would give the model direct or indirect access to the target or rule outcome.
-- **Limitations:** PaySim is synthetic and does not contain real-world signals such as device, location, network, or merchant information.
+| Review size | Frauds caught | Frauds missed | False alarms | % caught |
+|---|---|---|---|---|
+| Top 0.1% (60 a day) | 899 | 3,107 | 19 | 22% |
+| Top 0.5% (302 a day) | 2,308 | 1,698 | 2,285 | 58% |
+| Top 1% (604 a day) | 2,853 | 1,153 | 6,333 | 71% |
+| Top 2% (1,208 a day) | 3,312 | 694 | 15,060 | 83% |
 
-#### **3. Techniques**
+- Counts come from a model chosen during development on a month that was inspected repeatedly, so they are observations, not estimates for future data. The per-day figures are averages: daily volume fell from about 121,000 to 18,000 over the test month, and PaySim is a quarter-scale sample.
+- **Where it misses:** at the threshold chosen on the validation period it caught 22% of frauds in the smallest fifth by amount and 79% in the largest, and 47% of CASH_OUT frauds against 40% of TRANSFER frauds.
+- **Thresholds against budgets:** the validation-chosen threshold caught 43.5% of fraud on the test month, while a fixed 1% review size caught 71%.
+- **Over the test month:** at a fixed 604 reviews a day, the share caught in the three parts of the month was 64%, 74% and 82%. It rose because legitimate traffic fell while fraud stayed near 260 a day, so it says little about decay.
+- **Post-transaction balances reveal the outcome:** the receiver's balance is unchanged after 49.8% of frauds, against 0.1% of legitimate TRANSFER and CASH_OUT payments. Excluded.
+- **The balance shortcut:** among TRANSFER and CASH_OUT, flagging transactions whose amount exactly equals the sender's balance flags 3,567 transactions in the training period, 559 in validation and 3,892 in the test month, all fraud, catching 97.9%, 99.1% and 97.2% of frauds. That is consistency across periods in this dataset. I found the rule after inspecting test rows, so it was not specified in advance, and it does not prove the simulator scripts fraud this way. With balances, a Gradient Boosting model misses 0 frauds at the 1% review size with 5,180 false alarms. A legitimate base rate of exactly zero does look unlike real customers, so this is reported separately as an upper bound.
 
-**Exploratory Data Analysis and Visualization:** Descriptive statistics and charts will examine fraud prevalence, transaction amounts, types, and timing. Comparing fraudulent and legitimate transactions may reveal patterns worth investigating and expose data-quality issues before modeling.
+##### 2. Development-set comparisons (exploratory)
+The test month, validation period and cross-validation were all used while developing, and the objective and features were chosen after seeing test results, so these are development evidence, not independent evidence.
 
-**Historical Feature Engineering:** Features such as prior transaction frequency and time since an account's last transaction will help describe past behavior. They will use only strictly earlier time steps, so the model cannot learn from same-step or future activity that may not be available when a transaction is reviewed.
+| Model (1% review, test month) | Caught | Missed | False alarms | Cross-validation: % of fraud caught at 600/day | Validation period |
+|---|---|---|---|---|---|
+| XGBoost | 2,853 | 1,153 | 6,333 | 50.4% | 45.6% |
+| Gradient Boosting | 2,857 | 1,149 | 6,329 | 50.3% | 45.4% |
+| Random Forest | 2,809 | 1,197 | 6,377 | 47.5% | 42.9% |
+| Logistic Regression | 1,587 | 2,419 | 7,599 | 21.0% | 21.8% |
 
-**Class-Imbalance Handling:** Because fraud is rare, class weights or training-only resampling will give fraud cases more attention during training. Validation and test data will remain unchanged so that evaluation reflects the fraud prevalence in each later period.
+- **Trees against Logistic Regression:** a large gap in the same direction in cross-validation, on the validation period and on the test month.
+- **Boosted trees against Random Forest:** the boosted models lead by small margins (44 to 48 frauds at the 1% review size). The analysis did not establish a reliable difference in frauds caught.
+- **XGBoost against Gradient Boosting:** the analysis did not establish a reliable difference. On the validation period XGBoost is ahead by about one fraud (45.6% against 45.4%), cross-validation is 50.4% against 50.3% (fold noise about 2 points), the test-month ranking score favors XGBoost (0.598 against 0.591; paired bootstrap interval for the gap 0.006 to 0.015), while at the 1% review size Gradient Boosting catches 4 more frauds (2,857 against 2,853). The validation rule picks XGBoost; a one-fraud validation gap is not evidence of a real difference. I would treat them as interchangeable and ship whichever is simpler to run (Gradient Boosting comes with scikit-learn; XGBoost needed an extra system library on my machine).
+- **Bias and variance:** training score against cross-validation score (ranking score): Logistic Regression 0.12 / 0.11 (underfits), Random Forest 0.71 / 0.30 (large gap), Gradient Boosting 0.46 / 0.40, XGBoost 0.45 / 0.42. Tuning added +0.02 to +0.04.
+- **Ensembles:** an ensemble combines models in the hope of a better prediction, which is not guaranteed. Bagging fits many versions of a model on bootstrap samples and averages them; Random Forest is bagged trees that also randomize the features each split may use (plain bagging was not run). Voting and stacking combine separate trained models and are not bagging. On the same evaluation rows (the inspected test month) and the same budget (the riskiest 1%, 9,186 transactions), all approaches fall between 70.1% and 71.8% caught, within 67 frauds of each other, and the combinations are within 19 frauds of the best single model (weighted vote 2,876, soft vote on ranks 2,875, stacking 2,862, against 2,857 for Gradient Boosting). A single untuned decision tree caught 2,734 (68.2%). In this sample the analysis did not establish a reliable gain from combining models. Voting weights and the stacking model were fitted on the validation period, so their validation scores are in-sample.
 
-**Logistic Regression:** This model provides an interpretable starting point and estimates a fraud probability for each transaction. It will help assess whether a relatively simple combination of transaction and historical features can improve on the rule.
+##### 3. Claims that need fresh evaluation
+- How much fraud this approach would catch on future data or on real transactions.
+- Whether the balance signal exists in real data.
+- Whether performance holds up over months without retraining.
+- Whether any ensemble helps beyond this sample.
+- The review size that is cheapest, which needs real costs.
 
-**Random Forest and XGBoost:** These tree-based models can capture more complex relationships, such as a transaction amount being unusual in combination with an account's recent activity. Comparing them with Logistic Regression will show whether that added complexity improves detection in this dataset.
+![Where the model succeeds and fails](images/tuned_pr_and_scores_A.png)
 
-**Hyperparameter Tuning:** Randomized search will compare settings such as regularization strength for Logistic Regression and maximum tree depth for Random Forest and XGBoost. Comparing training and validation performance will help identify overfitting or underfitting; tuning can help balance them but cannot guarantee either is eliminated.
+#### Evaluation limits
+- One simulated month from one source; no device, location or customer-history signals.
+- The test month was used repeatedly during development (feature sets, tuning objective, which ensembles to build). Its results may be optimistic, and the size of any optimism cannot be estimated from this evaluation.
+- The validation period was also seen during development.
+- Cross-validation uses training rows only, but the objective and features were chosen after seeing test results.
+- Review is assumed perfect: every flagged payment is reviewed and fraud is correctly spotted. PaySim has no review data.
+- Models were trained once and not retrained, so robustness to drift was not tested.
 
-**Evaluation and Validation:** Training, validation, and test data will be ordered by time to assess performance on later transactions. On validation data, model settings and a decision threshold will be selected, aiming to match the `isFlaggedFraud` rule's false-positive rate when feasible. The untouched test period will then show how well the comparison holds: I will report recall and the actual false-positive rate for both model and rule, alongside precision, PR-AUC, ROC-AUC, a confusion matrix, and alert count.
+#### Next steps
+- A fresh evaluation on a new month or a different dataset, specified before looking at it.
+- Choose the review size from real costs (analyst hour against fraud loss).
+- Recalibrate the alert threshold as the fraud rate moves.
+- Add history features aimed at small-amount fraud (velocity, sender-receiver history).
 
-#### **4. Expected Results**
+#### Outline of project
 
-The analysis is expected to produce four practical outputs:
-
-1. **A fraud-pattern summary:** Charts showing how fraud in PaySim varies by transaction type, amount, and time.
-2. **Trained fraud-detection models:** Models that assign a fraud-risk score to each transaction for comparison with the existing rule.
-3. **A model-versus-rule comparison:** A table showing how much fraud each approach detects and how often it flags legitimate transactions on later data. It will also include precision, PR-AUC, ROC-AUC, and a confusion matrix.
-4. **A review-workload estimate:** The number and share of transactions each approach flags, helping managers judge how many cases would need attention.
-
-The results may show that a model detects more fraud at a comparable false-positive rate, or that it does not. I will report the actual results rather than assume an improvement.
-
-#### **5. Why This Question Is Important**
-
-Payment teams need to find fraudulent transactions without overwhelming reviewers or unnecessarily inconveniencing legitimate customers. A rule can be straightforward to apply, but it may miss patterns that a model could identify from transaction details and past activity.
-
-If a model catches more fraud while flagging legitimate transactions at a comparable rate, managers would have evidence to consider a real-data pilot. If it does not, the existing rule remains a useful baseline. Either way, the comparison and alert counts make the trade-off easier to understand.
-
-Because PaySim is synthetic, the results cannot prove that a model will work in a real payment system. Any pilot would need validation on real transactions before operational use; this project does not propose automatically declining payments.
+- [Notebook: features, models, tuning, ensembles and evaluation](fraud_modeling.ipynb)
+- Exploratory analysis: separate `capstone-eda` project

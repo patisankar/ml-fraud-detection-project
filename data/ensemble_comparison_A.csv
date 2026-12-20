@@ -1,0 +1,10 @@
+approach,validation: frauds caught in top 1%,test: frauds caught (true positives),test: frauds missed (false negatives),test: false alarms (false positives),test: % of fraud caught
+"Single decision tree (reference, not tuned)",417,2734,1272,6452,68.2
+Random Forest (bagging),421,2809,1197,6377,70.1
+Gradient Boosting (boosting),429,2857,1149,6329,71.3
+XGBoost (boosting),431,2853,1153,6333,71.2
+Hard vote (3 models),429,2868,1138,6318,71.6
+Soft vote: average probability,430,2870,1136,6316,71.6
+Soft vote: average rank,432,2875,1131,6311,71.8
+"Weighted vote (RF 0.2, GB 0.3, XGB 0.5)",432,2876,1130,6310,71.8
+Stacking (logistic meta-model),429,2862,1144,6324,71.4
