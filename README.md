@@ -10,15 +10,13 @@ Missed fraud is lost money. False alarms waste analyst time or block good custom
 Using only what a payment system knows when a transaction arrives, how much fraud would have been caught at a given review workload on this data, and how many false alarms would that cost?
 
 #### Data Sources
-[PaySim on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1): 6,362,620 simulated transactions, 8,213 fraud (0.13%), no missing values or duplicates. One synthetic source, so results show what the method does here, not how it would perform on real payments. Exploratory analysis is in the separate `capstone-eda` project.
+[PaySim on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1): 6,362,620 simulated transactions, 8,213 fraud (0.13%), 11 columns. One synthetic source, so results show what the method does here, not how it would perform on real payments.
 
-#### Methodology
-Everything is in one notebook, [fraud_modeling.ipynb](https://github.com/patisankar/ml-fraud-detection-project/blob/main/fraud_modeling.ipynb).
-- **Features:** type, amount, hour of day, how many earlier transactions the sender and receiver had, merchant flag (11 features). A second run adds account balances from *before* the transaction (17 features). Balances *after* the transaction record the outcome and are never used.
-- **Time-ordered split:** the first 70% of the month trains (steps 1–323), the next 15% is the validation period (324–378), the last 15% is the test month (379–743). Fraud is rarer early (0.08%) than in the test month (0.44%).
-- **Models:** Logistic Regression, Random Forest, Gradient Boosting and XGBoost, each tuned by random search. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, using time-ordered folds inside the training period. Ensembles (voting, stacking) were also compared. Random search covers the large search spaces; the two-setting Logistic Regression space was also checked with a full grid search, which found nothing materially better.
-- **Ranking ties:** one deterministic rule everywhere: highest score first, ties broken by row order (the earlier transaction wins).
-- **Reporting:** at a fixed review size, frauds caught (true positives), frauds missed (false negatives) and false alarms (false positives). Accuracy is not used.
+**Exploratory analysis:** in the [`eda` folder](https://github.com/patisankar/ml-fraud-detection-project/tree/main/eda). Fraud appears only in TRANSFER (4,097) and CASH_OUT (4,116), and fraud amounts are much larger than legitimate ones.
+
+![Transaction types and fraud rate](eda/images/transaction_type.png)
+
+**Cleaning and preparation:** no missing values, duplicates or negative amounts, so nothing was dropped or imputed. Rows were sorted by time. Balances recorded after a transaction, the dataset's own `isFlaggedFraud` column and the name columns were kept out of the features. The final data has 11 features (17 with balances from before the transaction), split by time into training (steps 1-323), validation (324-378) and test (379-743).
 
 #### Results
 
@@ -38,6 +36,10 @@ Realistic setting (no balance information), riskiest 1% of the test month (9,186
 - **Over the test month:** at a fixed 604 reviews a day, the share caught in the three parts of the month was 64%, 74% and 82%. It rose because legitimate traffic fell while fraud stayed near 260 a day, so it says little about decay.
 - **Post-transaction balances reveal the outcome:** the receiver's balance is unchanged after 49.8% of frauds, against 0.1% of legitimate TRANSFER and CASH_OUT payments. Excluded.
 - **The balance shortcut:** among TRANSFER and CASH_OUT, flagging transactions whose amount exactly equals the sender's balance flags 3,567 transactions in the training period, 559 in validation and 3,892 in the test month, all fraud, catching 97.9%, 99.1% and 97.2% of frauds. That is consistency across periods in this dataset. I found the rule after inspecting test rows, so it was not specified in advance, and it does not prove the simulator scripts fraud this way. With balances, a Gradient Boosting model misses 0 frauds at the 1% review size with 5,180 false alarms. A legitimate base rate of exactly zero does look unlike real customers, so this is reported separately as an upper bound.
+
+**Per-model counts at the 1% review size** (what each model would have caught, missed and falsely flagged on the test month):
+
+![Counts per model at the 1% review size](images/confusion_top1_A.png)
 
 ##### 2. Development-set comparisons (exploratory)
 The test month, validation period and cross-validation were all used while developing, and the objective and features were chosen after seeing test results, so these are development evidence, not independent evidence.
