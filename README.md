@@ -79,6 +79,6 @@ The test month, validation period and cross-validation were all used while devel
 - Add history features aimed at small-amount fraud (velocity, sender-receiver history).
 
 #### Outline of project
-
-- [Notebook: features, models, tuning, ensembles and evaluation](fraud_modeling.ipynb)
-- Exploratory analysis: separate `capstone-eda` project
+- [Notebook: features, models, tuning, ensembles and evaluation](https://github.com/patisankar/ml-fraud-detection-project/blob/main/fraud_modeling.ipynb)
+- [Exploratory analysis](https://github.com/patisankar/ml-fraud-detection-project/tree/main/eda): EDA notebook and charts
+- [GitHub repository](https://github.com/patisankar/ml-fraud-detection-project)
