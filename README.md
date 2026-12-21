@@ -12,11 +12,19 @@ Using only what a payment system knows when a transaction arrives, how much frau
 #### Data Sources
 [PaySim on Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1): 6,362,620 simulated transactions, 8,213 fraud (0.13%), 11 columns. One synthetic source, so results show what the method does here, not how it would perform on real payments.
 
-**Exploratory analysis:** in the [`eda` folder](https://github.com/patisankar/ml-fraud-detection-project/tree/main/eda). Fraud appears only in TRANSFER (4,097) and CASH_OUT (4,116), and fraud amounts are much larger than legitimate ones.
+**Exploratory analysis:** in the "Exploratory Data Analysis" section of [FraudDetection.ipynb](https://github.com/patisankar/ml-fraud-detection-project/blob/main/FraudDetection.ipynb). Fraud appears only in TRANSFER (4,097) and CASH_OUT (4,116), and fraud amounts are much larger than legitimate ones.
 
-![Transaction types and fraud rate](eda/images/transaction_type.png)
+![Transaction types and fraud rate](images/transaction_type.png)
 
 **Cleaning and preparation:** no missing values, duplicates or negative amounts, so nothing was dropped or imputed. Rows were sorted by time. Balances recorded after a transaction, the dataset's own `isFlaggedFraud` column and the name columns were kept out of the features. The final data has 11 features (17 with balances from before the transaction), split by time into training (steps 1-323), validation (324-378) and test (379-743).
+
+#### Methodology
+Two notebooks. [FraudDetection.ipynb](https://github.com/patisankar/ml-fraud-detection-project/blob/main/FraudDetection.ipynb) shows how the model was chosen (features, algorithms, tuning, comparison, ensembles). [CapstoneEvaluation.ipynb](https://github.com/patisankar/ml-fraud-detection-project/blob/main/CapstoneEvaluation.ipynb) looks only at the chosen model (XGBoost, realistic features): statistics, example transactions, interpretation, failures and review capacity.
+- **Features:** type, amount, hour of day, how many earlier transactions the sender and receiver had, merchant flag (11 features). A second run adds account balances from *before* the transaction (17 features). Balances *after* the transaction record the outcome and are never used.
+- **Time-ordered split:** the first 70% of the month trains (steps 1–323), the next 15% is the validation period (324–378), the last 15% is the test month (379–743). Fraud is rarer early (0.08%) than in the test month (0.44%).
+- **Models:** Logistic Regression, Random Forest, Gradient Boosting and XGBoost, each tuned by random search. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, using time-ordered folds inside the training period. The two-setting Logistic Regression space was also checked with a full grid search, which found nothing materially better. Ensembles (voting, stacking) were also compared.
+- **Ranking ties:** one deterministic rule everywhere: highest score first, ties broken by row order (the earlier transaction wins).
+- **Reporting:** at a fixed review size, frauds caught (true positives), frauds missed (false negatives) and false alarms (false positives). Accuracy is not used.
 
 #### Results
 
@@ -66,6 +74,12 @@ The test month, validation period and cross-validation were all used while devel
 
 ![Where the model succeeds and fails](images/tuned_pr_and_scores_A.png)
 
+**What drives the chosen model** (from the final-model evaluation notebook): overall feature importance, and what pushed three example transactions up or down.
+
+![Feature importance](images/feature_importance_A.png)
+
+![Why three example transactions scored as they did](images/local_contributions_A.png)
+
 #### What a team could do with this
 These are suggestions drawn from one simulated month, not tested policy.
 - **Set the review size from analyst capacity first.** On the inspected test month, reviewing the riskiest 1% (about 600 payments a day) caught 71% of fraud with 6,333 false alarms; doubling to 2% caught 83% but added 8,727 more false alarms. Pick the point where the extra reviews no longer pay for themselves, which needs real cost figures.
@@ -89,6 +103,6 @@ These are suggestions drawn from one simulated month, not tested policy.
 
 #### Outline of project
 
-- [Notebook: features, models, tuning, ensembles and evaluation](https://github.com/patisankar/ml-fraud-detection-project/blob/main/fraud_modeling.ipynb)
-- [Exploratory analysis](https://github.com/patisankar/ml-fraud-detection-project/tree/main/eda): EDA notebook and charts
+- [Notebook 1, model selection: features, models, tuning, ensembles](https://github.com/patisankar/ml-fraud-detection-project/blob/main/FraudDetection.ipynb)
+- [Notebook 2, final model evaluation: the chosen model only](https://github.com/patisankar/ml-fraud-detection-project/blob/main/CapstoneEvaluation.ipynb)
 - [GitHub repository](https://github.com/patisankar/ml-fraud-detection-project)

@@ -35,7 +35,7 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 <p class="sub">Ranking Mobile-Money Transactions by Fraud Risk, and Measuring What Each Review Size Buys</p>
 <p class="lead">Every fraud team has a hidden problem: it cannot review everything, and nobody can say what each review size buys. This project trained four models on 6,362,620 simulated mobile-money transactions to rank them by fraud risk, then counted, at each review size, the frauds caught, the frauds missed and the false alarms. On the final month of the simulated data (inspected repeatedly while developing, so an observation about that month, not an estimate for future data), reviewing the riskiest 1% (about 600 a day) caught 71% of fraud, missed 1,153 and raised 6,333 false alarms. Give the model account balances and it finds nearly everything, which looks like an artifact of the simulator.</p>
 <div class="tags"><span>Gradient Boosting</span><span>XGBoost</span><span>Random Forest</span><span>Logistic Regression</span><span>PaySim Simulated Data</span><span>11 Features (17 with Balances)</span><span>Time-Ordered Testing</span><span>scikit-learn</span></div>
-<div class="btns"><a href="#try">Try the Review Slider</a><a class="alt" href="https://github.com/patisankar/ml-fraud-detection-project/blob/main/fraud_modeling.ipynb">View Full Notebook</a></div>
+<div class="btns"><a href="#try">Try the Review Slider</a><a class="alt" href="https://github.com/patisankar/ml-fraud-detection-project/blob/main/CapstoneEvaluation.ipynb">View the Notebooks</a></div>
 </div></header>
 
 <div class="wrap">
@@ -60,8 +60,11 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 
 <section><h2>The Data and What Was Measured</h2>
 <p>The dataset is <a href="https://www.kaggle.com/datasets/ealaxi/paysim1">PaySim</a> from Kaggle: <b>6,362,620 rows, 11 columns</b>, one simulated month of mobile-money activity generated from aggregates of real transaction logs. Each row records the transaction type (CASH_IN, CASH_OUT, DEBIT, PAYMENT, TRANSFER), the amount, the hour, the sender and receiver account balances before and after, and whether it was fraud.</p>
-<p>Fraud appears only in <b>TRANSFER</b> (4,097 cases) and <b>CASH_OUT</b> (4,116 cases). PaySim is a single synthetic source, which makes it good for demonstrating a method and unreliable for predicting real-world performance. The exploratory analysis is in a separate project, <code>capstone-eda</code>.</p>
-<img src="images/transaction_type.png" alt="Transaction counts and fraud rates by type"></section>
+<p>Fraud appears only in <b>TRANSFER</b> (4,097 cases) and <b>CASH_OUT</b> (4,116 cases). PaySim is a single synthetic source, which makes it good for demonstrating a method and unreliable for predicting real-world performance. The exploratory analysis is the first part of the model-selection notebook.</p>
+<img src="images/transaction_type.png" alt="Transaction counts and fraud rates by type">
+<p>Fraud amounts are also much larger: the median fraud is about 441,000 against about 75,000 for a legitimate transaction. The fraud <em>rate</em> climbs through the month while the number of frauds per day stays roughly flat.</p>
+<img src="images/transaction_amount.png" alt="Amount distributions for fraud and legitimate transactions">
+<img src="images/fraud_by_period.png" alt="Fraud rate and fraud count by simulated day"></section>
 
 <section><h2>How the Data Was Prepared</h2>
 <p>The data had <b>no missing values, no duplicate rows and no negative amounts</b>, so no rows were dropped or filled in. Transactions were sorted by time. Amounts were log-scaled because they range from tiny to millions. Transaction type was converted to yes/no columns. Sender and receiver names were used only to count earlier activity, never as features, and the dataset's own <code>isFlaggedFraud</code> rule column was excluded.</p>
@@ -81,7 +84,7 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 <div class="box warn"><b>Never used: balances after the transaction.</b> They record the outcome (a cancelled fraud leaves a telltale balance), so a real system would not have them when it must decide. Scores with them are near perfect and mean nothing.</div></section>
 
 <section><h2>How the Modelling Was Done</h2>
-<p>Four models were compared, each tuned with a random search over its settings (25 tries for XGBoost, 15 for Gradient Boosting, 12 for Random Forest, 8 for Logistic Regression). Tuning used time-ordered cross-validation inside the training period: each fold trains on earlier days and checks itself on the following days. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, the way the results are reported.</p>
+<p>Four models were compared, each tuned with a random search over its settings (25 tries for XGBoost, 15 for Gradient Boosting, 12 for Random Forest, 8 for Logistic Regression). Tuning used time-ordered cross-validation inside the training period: each fold trains on earlier days and checks itself on the following days. Settings were chosen by the share of fraud caught at a fixed 600 reviews a day, the way the results are reported. Because Logistic Regression has only two settings, a full grid search over all 12 combinations was also run; it found nothing materially better (21.0% in both).</p>
 <p><b>Ranking score:</b> one 0-to-1 number for how well a model puts real fraud at the top of its list. It is reported alongside and used in the bias and variance check. A random ranking scores about the share of transactions that are fraud (0.13% overall, 0.44% in the test period).</p>
 <p class="note">In the charts, <em>recall</em> is the share of all fraud that is caught, and <em>precision</em> is the share of reviewed payments that are really fraud.</p>
 <h3>The models, in fraud terms</h3>
@@ -100,6 +103,7 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 <tr><td>Gradient Boosting</td><td>2,857</td><td>1,149</td><td>6,329</td><td>71%</td></tr>
 <tr><td>Random Forest</td><td>2,809</td><td>1,197</td><td>6,377</td><td>70%</td></tr>
 <tr><td>Logistic Regression</td><td>1,587</td><td>2,419</td><td>7,599</td><td>40%</td></tr></table>
+<img src="images/confusion_top1_A.png" alt="Counts of frauds caught, frauds missed and false alarms for each model at the 1% review size">
 <h3>Development-set evidence: share of fraud caught at 600 reviews a day</h3>
 <table><tr><th>Model</th><th>Cross-validation (3 time-ordered folds, training period)</th><th>Validation period (steps 324&ndash;378)</th></tr>
 <tr><td>XGBoost</td><td>50.4%</td><td>45.6%</td></tr>
@@ -123,7 +127,11 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 <li><b>Which one is shown:</b> the notebook's rule picks the validation winner, XGBoost, by about one fraud. That is not evidence of a real difference. I would treat the two as interchangeable and ship whichever is simpler to run: Gradient Boosting comes with scikit-learn, while XGBoost needed an extra system library on my machine.</li>
 <li><b>Tuning</b> added about +0.02 to +0.04 on the ranking score for the tree models.</li>
 </ul>
-<img src="images/tuned_pr_and_scores_A.png" alt="Score distribution and precision-recall curves for the tuned models"></section>
+<img src="images/tuned_pr_and_scores_A.png" alt="Score distribution and precision-recall curves for the tuned models">
+<h3>What drives the chosen model</h3>
+<p>Across all test transactions, shuffling the amount, the receiver's earlier transactions, the merchant flag or the hour of day hurts the ranking most. For single transactions, XGBoost splits each score into one push per feature; the chart shows a caught fraud, a missed fraud and a false alarm. These come from the final-model notebook.</p>
+<img src="images/feature_importance_A.png" alt="Which features matter most for the chosen model">
+<img src="images/local_contributions_A.png" alt="Features that pushed three example transactions up or down"></section>
 
 <section><h2>Ensemble Techniques</h2>
 <p>An ensemble combines several models in the hope of a better prediction than any one of them alone. That is an aim, not a guarantee. Four approaches were tried, in fraud terms:</p>
@@ -227,9 +235,9 @@ ol.steps,ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
 
 <section><h2>Explore the Project</h2>
 <ul class="plain">
-<li><a href="https://github.com/patisankar/ml-fraud-detection-project/blob/main/fraud_modeling.ipynb">Full Analysis Notebook</a>: features, models, tuning and evaluation in one file.</li>
-<li><a href="https://github.com/patisankar/ml-fraud-detection-project/tree/main/eda">Exploratory Analysis</a>: the EDA notebook and charts that came before modelling.</li>
-<li><a href="https://github.com/patisankar/ml-fraud-detection-project">GitHub Repository</a>: notebook, data outputs, scripts and report.</li>
+<li><a href="https://github.com/patisankar/ml-fraud-detection-project/blob/main/FraudDetection.ipynb">Model Selection Notebook</a>: features, models, tuning and how the model was chosen.</li>
+<li><a href="https://github.com/patisankar/ml-fraud-detection-project/blob/main/CapstoneEvaluation.ipynb">Final Model Evaluation Notebook</a>: only the chosen model: statistics, example transactions, interpretation and failures.</li>
+<li><a href="https://github.com/patisankar/ml-fraud-detection-project">GitHub Repository</a>: both notebooks, data outputs and the report.</li>
 </ul></section>
 </div>
 <footer><div class="wrap">Fraud Triage &middot; Machine Learning Case Study &middot; &copy; 2026</div></footer>

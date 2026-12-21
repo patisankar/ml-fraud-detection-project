@@ -5,3 +5,4 @@ PS_*.csv
 __pycache__/
 .ipynb_checkpoints/
 MY_NOTES.md
+.github/
